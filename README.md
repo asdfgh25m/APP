@@ -32,10 +32,10 @@ While working on it, I got to explore application development, user interface de
 ## Project Screenshots
 
 ### Home Dashboard
-![RainPulse Home](screenshots/home.png)
+![RainPulse Home](home.png)
 
 ### Weather Forecast
-![RainPulse Forecast](screenshots/forecast.png)
+![RainPulse Forecast](forecast.png)
 
 ### Rain History
-![RainPulse Rain History](screenshots/rain-history.png)
+![RainPulse Rain History](rain-history.png)
