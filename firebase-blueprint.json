@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Publicly non-sensitive user preferences and authentication metadata for a RainPulse account.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication user UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name or masked phone label.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "authProvider": {
+          "type": "string",
+          "description": "Primary authentication provider used to create the account.",
+          "enum": ["google", "phone"]
+        },
+        "preferredUnits": {
+          "type": "string",
+          "description": "Preferred measurement unit system.",
+          "enum": ["METRIC", "IMPERIAL"]
+        },
+        "preferredTheme": {
+          "type": "string",
+          "description": "Preferred color theme mode.",
+          "enum": ["light", "dark"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "authProvider",
+        "preferredUnits",
+        "preferredTheme",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Isolated PII contact record containing email or mobile phone number, strictly owner-only.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Authentication UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified account email address, or empty string if phone-only.",
+          "maxLength": 200
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Verified E.164 mobile phone number, or empty string if email-only.",
+          "maxLength": 32
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when contact record was updated."
+        }
+      },
+      "required": ["uid", "email", "phoneNumber", "updatedAt"]
+    },
+    "RainRecord": {
+      "title": "RainRecord",
+      "description": "Persisted regional precipitation and Bluetooth external sensor observation log.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Authentication UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "regionLabel": {
+          "type": "string",
+          "description": "Human-readable name of the observed region.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Geographic latitude in decimal degrees."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Geographic longitude in decimal degrees."
+        },
+        "sourceType": {
+          "type": "string",
+          "description": "Origin of the observation readings.",
+          "enum": ["regional-api", "bluetooth-sensor", "combined"]
+        },
+        "conditionText": {
+          "type": "string",
+          "description": "Meteorological condition summary.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "rainProbabilityPct": {
+          "type": "number",
+          "description": "Precipitation probability percentage (0-100)."
+        },
+        "rainfallMm": {
+          "type": "number",
+          "description": "Measured or expected rainfall depth in millimeters."
+        },
+        "temperatureC": {
+          "type": "number",
+          "description": "Ambient temperature in degrees Celsius."
+        },
+        "humidityPct": {
+          "type": "number",
+          "description": "Relative humidity percentage (0-100)."
+        },
+        "pressureHpa": {
+          "type": "number",
+          "description": "Barometric pressure in hectopascals."
+        },
+        "sensorDeviceName": {
+          "type": "string",
+          "description": "Connected Bluetooth sensor name or None.",
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional user field observation note.",
+          "maxLength": 280
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "regionLabel",
+        "latitude",
+        "longitude",
+        "sourceType",
+        "conditionText",
+        "rainProbabilityPct",
+        "rainfallMm",
+        "temperatureC",
+        "humidityPct",
+        "pressureHpa",
+        "sensorDeviceName",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User account preferences and non-PII profile document."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Strictly private PII contact document (email and mobile number) isolated from general user metadata."
+    },
+    "/users/{userId}/rainRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/RainRecord" },
+      "description": "User-owned historical rain and external Bluetooth sensor observation logs."
+    }
+  }
+}

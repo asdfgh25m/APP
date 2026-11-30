@@ -1,0 +1,6 @@
+{
+  "name": "RainPulse",
+  "description": "Precision regional rain timing forecast and live Bluetooth environmental sensor console.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

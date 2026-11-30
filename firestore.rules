@@ -1,0 +1,228 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened identity & validation primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'phone'
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'authProvider',
+          'preferredUnits',
+          'preferredTheme',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'authProvider',
+          'preferredUnits',
+          'preferredTheme',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.authProvider is string && data.authProvider in ['google', 'phone'] &&
+        data.preferredUnits is string && data.preferredUnits in ['METRIC', 'IMPERIAL'] &&
+        data.preferredTheme is string && data.preferredTheme in ['light', 'dark'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: UserPrivateContact (PII Isolated)
+    function isValidPrivateContact(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'phoneNumber', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phoneNumber', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.email is string && data.email.size() <= 200 &&
+        data.phoneNumber is string && data.phoneNumber.size() <= 32 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: RainRecord
+    function isValidRainRecord(data, userId, recordId) {
+      return data.keys().hasAll([
+          'id',
+          'uid',
+          'regionLabel',
+          'latitude',
+          'longitude',
+          'sourceType',
+          'conditionText',
+          'rainProbabilityPct',
+          'rainfallMm',
+          'temperatureC',
+          'humidityPct',
+          'pressureHpa',
+          'sensorDeviceName',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'uid',
+          'regionLabel',
+          'latitude',
+          'longitude',
+          'sourceType',
+          'conditionText',
+          'rainProbabilityPct',
+          'rainfallMm',
+          'temperatureC',
+          'humidityPct',
+          'pressureHpa',
+          'sensorDeviceName',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is string && data.id == recordId && isValidId(data.id) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.regionLabel is string && data.regionLabel.size() >= 1 && data.regionLabel.size() <= 160 &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        data.sourceType is string && data.sourceType in ['regional-api', 'bluetooth-sensor', 'combined'] &&
+        data.conditionText is string && data.conditionText.size() >= 1 && data.conditionText.size() <= 120 &&
+        data.rainProbabilityPct is number && data.rainProbabilityPct >= 0 && data.rainProbabilityPct <= 100 &&
+        data.rainfallMm is number && data.rainfallMm >= 0 && data.rainfallMm <= 2000 &&
+        data.temperatureC is number && data.temperatureC >= -90 && data.temperatureC <= 70 &&
+        data.humidityPct is number && data.humidityPct >= 0 && data.humidityPct <= 100 &&
+        data.pressureHpa is number && data.pressureHpa >= 800 && data.pressureHpa <= 1150 &&
+        data.sensorDeviceName is string && data.sensorDeviceName.size() <= 100 &&
+        data.notes is string && data.notes.size() <= 280 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().authProvider == existing().authProvider &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'preferredUnits',
+          'preferredTheme',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'contact' && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'contact' &&
+          isOwner(userId) &&
+          isValidPrivateContact(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'contact' &&
+          isOwner(userId) &&
+          isValidPrivateContact(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email',
+            'phoneNumber',
+            'updatedAt'
+          ]) &&
+          parentUserExists(userId);
+
+        allow delete: if false;
+      }
+
+      // User's persisted historical rain & Bluetooth sensor logs
+      match /rainRecords/{recordId} {
+        allow get: if isValidId(userId) && isValidId(recordId) && isOwner(userId) && existing().uid == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(recordId) &&
+          isOwner(userId) &&
+          isValidRainRecord(incoming(), userId, recordId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(recordId) &&
+          isOwner(userId) &&
+          isValidRainRecord(incoming(), userId, recordId) &&
+          incoming().id == existing().id &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'notes',
+            'updatedAt'
+          ]) &&
+          parentUserExists(userId);
+
+        allow delete: if isValidId(userId) && isValidId(recordId) && isOwner(userId) && existing().uid == request.auth.uid;
+      }
+    }
+  }
+}
