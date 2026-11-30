@@ -27,6 +27,15 @@ I developed RainPulse as a personal project to improve my development skills and
 
 While working on it, I got to explore application development, user interface design, and connecting different technologies.
 
+
+
 ## Project Screenshots
 
-I'll add screenshots of the application here soon.
+### Home Dashboard
+![RainPulse Home](screenshots/home.png)
+
+### Weather Forecast
+![RainPulse Forecast](screenshots/forecast.png)
+
+### Rain History
+![RainPulse Rain History](screenshots/rain-history.png)
